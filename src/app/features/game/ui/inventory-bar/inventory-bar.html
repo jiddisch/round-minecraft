@@ -1,0 +1,32 @@
+<div
+  class="flex gap-2 p-2 bg-black/60 backdrop-blur-md rounded-xl border border-white/10 shadow-2xl transition-all"
+>
+  @for (block of inventoryBlocks; track block) {
+    <button
+      class="relative w-14 h-14 border-2 rounded-lg flex items-center justify-center transition-all duration-100 group cursor-pointer active:scale-95"
+      [class.border-yellow-400]="store.selectedBlock() === block"
+      [class.scale-110]="store.selectedBlock() === block"
+      [class.-translate-y-1]="store.selectedBlock() === block"
+      [class.border-white/20]="store.selectedBlock() !== block"
+      [class.hover:border-white/50]="store.selectedBlock() !== block"
+      [style.background-color]="getBlockColor(block)"
+      (click)="store.setSelectedBlock(block)"
+    >
+      <span
+        class="absolute -top-2 -right-2 min-w-[20px] h-5 flex items-center justify-center text-xs font-bold text-white bg-red-500 rounded-full shadow-sm border border-white/20 z-10"
+      >
+        {{ store.inventory()[block] || 0 }}
+      </span>
+
+      <span
+        class="absolute -top-10 bg-black/80 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap border border-white/10"
+      >
+        {{ block | titlecase }}
+      </span>
+      
+      @if (store.selectedBlock() === block) {
+        <div class="absolute -bottom-2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[6px] border-b-yellow-400"></div>
+      }
+    </button>
+  }
+</div>
