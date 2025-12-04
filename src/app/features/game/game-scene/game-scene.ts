@@ -94,7 +94,6 @@ export class GameScene implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.initGame();
-    // No manual listener setup needed anymore
 
     this.ngZone.runOutsideAngular(() => {
       this.animate();
@@ -105,24 +104,38 @@ export class GameScene implements OnInit, OnDestroy {
     if (this.animationId) cancelAnimationFrame(this.animationId);
   }
 
+  // מניעת פתיחת תפריט הדפדפן בלחיצה ימנית כדי לאפשר בנייה/אינטראקציה
+  @HostListener('contextmenu', ['$event'])
+  onContextMenu(event: MouseEvent) {
+    event.preventDefault();
+  }
+
   @HostListener('window:keydown', ['$event'])
   handleKeyDown(event: KeyboardEvent) {
+    // החזרתי את מקש E לפעולה
     if (event.code === 'KeyE') {
       this.store.toggleInventory();
       if (this.store.isInventoryOpen()) {
-        this.keys = {};
+        this.keys = {}; // איפוס תנועה כשהמלאי נפתח
       }
+      return;
+    }
+
+    if (event.code === 'Escape' && this.store.isInventoryOpen()) {
+      this.store.setInventoryOpen(false);
       return;
     }
 
     if (!this.store.isInventoryOpen()) {
       this.keys[event.code] = true;
 
+      // קיצורי מקלדת לבחירת בלוקים
       if (event.key === '1') this.store.setSelectedBlock(BlockType.DIRT);
       if (event.key === '2') this.store.setSelectedBlock(BlockType.STONE);
       if (event.key === '3') this.store.setSelectedBlock(BlockType.WOOD);
       if (event.key === '4') this.store.setSelectedBlock(BlockType.LEAVES);
       if (event.key === '5') this.store.setSelectedBlock(BlockType.GRASS);
+      if (event.key === '6') this.store.setSelectedBlock(BlockType.CRAFTING_TABLE);
     }
   }
 
@@ -131,7 +144,7 @@ export class GameScene implements OnInit, OnDestroy {
     this.keys[event.code] = false;
   }
 
-  // --- MOUSE HANDLERS (Called from Template) ---
+  // --- MOUSE HANDLERS ---
 
   onCanvasMouseMove(e: MouseEvent): void {
     this.mouseX = e.clientX;
@@ -139,12 +152,101 @@ export class GameScene implements OnInit, OnDestroy {
   }
 
   onCanvasMouseDown(e: MouseEvent): void {
-    if (!this.store.isInventoryOpen()) {
-      this.handleInteraction(e.button === 0 ? 'dig' : 'build');
+    if (this.store.isInventoryOpen()) return;
+
+    // כפתור שמאלי (0) לחפירה
+    if (e.button === 0) {
+      this.handleInteraction('dig');
+    }
+    // כפתור ימני (2) לאינטראקציה או בנייה
+    else if (e.button === 2) {
+      this.handleInteraction('interact');
     }
   }
 
   // --- GAME LOGIC ---
+
+  private handleInteraction(action: 'dig' | 'interact'): void {
+    const worldX = this.mouseX + this.cameraX;
+    const worldY = this.mouseY + this.cameraY;
+    const tileX = Math.floor(worldX / this.TILE_SIZE);
+    const tileY = Math.floor(worldY / this.TILE_SIZE);
+
+    if (tileX < 0 || tileX >= this.WORLD_WIDTH || tileY < 0 || tileY >= this.WORLD_HEIGHT) return;
+
+    const dx =
+      this.player.x + this.player.width / 2 - (tileX * this.TILE_SIZE + this.TILE_SIZE / 2);
+    const dy =
+      this.player.y + this.player.height / 2 - (tileY * this.TILE_SIZE + this.TILE_SIZE / 2);
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    // מרחק אינטראקציה מקסימלי
+    if (dist < this.TILE_SIZE * 5) {
+      const targetBlock = this.world[tileX][tileY];
+
+      // לוגיקת אינטראקציה (לחיצה ימנית)
+      if (action === 'interact') {
+        // 1. קודם כל בודקים אם לחצנו על שולחן עבודה קיים
+        if (targetBlock === BlockType.CRAFTING_TABLE) {
+          this.ngZone.run(() => {
+            this.store.setInventoryOpen(true);
+          });
+          this.keys = {};
+          return;
+        }
+
+        // 2. אם לא לחצנו על שולחן, מנסים לבנות (אם המשבצת ריקה)
+        if (targetBlock === 'air') {
+          this.buildBlock(tileX, tileY);
+        }
+      }
+
+      // לוגיקת חפירה (לחיצה שמאלית)
+      else if (action === 'dig') {
+        if (targetBlock !== 'air') {
+          const dirX = this.player.x > tileX * this.TILE_SIZE ? 1 : -1;
+          this.spawnDrop(
+            tileX * this.TILE_SIZE + 16,
+            tileY * this.TILE_SIZE + 16,
+            targetBlock,
+            dirX
+          );
+          this.world[tileX][tileY] = 'air';
+        }
+      }
+    }
+  }
+
+  private buildBlock(tileX: number, tileY: number): void {
+    const selected = this.store.selectedBlock();
+    const blockRect = {
+      x: tileX * this.TILE_SIZE,
+      y: tileY * this.TILE_SIZE,
+      w: this.TILE_SIZE,
+      h: this.TILE_SIZE,
+    };
+
+    // בדיקה שהשחקן לא בונה בתוך עצמו
+    if (
+      !this.checkRectCollision(
+        this.player.x,
+        this.player.y,
+        this.player.width,
+        this.player.height,
+        blockRect.x,
+        blockRect.y,
+        blockRect.w,
+        blockRect.h
+      )
+    ) {
+      // ניסיון להשתמש בבלוק מהמלאי
+      if (this.store.useItem(selected)) {
+        this.world[tileX][tileY] = selected;
+      }
+    }
+  }
+
+  // --- שאר הקוד נשאר זהה ---
 
   private getGroundHeight(x: number): number {
     return Math.floor(this.WORLD_HEIGHT / 2 + Math.sin(x / 12) * 6 + Math.sin(x / 30) * 6);
@@ -202,56 +304,6 @@ export class GameScene implements OnInit, OnDestroy {
     const canvas = this.canvasRef().nativeElement;
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-  }
-
-  private handleInteraction(action: 'dig' | 'build'): void {
-    const worldX = this.mouseX + this.cameraX;
-    const worldY = this.mouseY + this.cameraY;
-    const tileX = Math.floor(worldX / this.TILE_SIZE);
-    const tileY = Math.floor(worldY / this.TILE_SIZE);
-
-    if (tileX < 0 || tileX >= this.WORLD_WIDTH || tileY < 0 || tileY >= this.WORLD_HEIGHT) return;
-
-    const dx =
-      this.player.x + this.player.width / 2 - (tileX * this.TILE_SIZE + this.TILE_SIZE / 2);
-    const dy =
-      this.player.y + this.player.height / 2 - (tileY * this.TILE_SIZE + this.TILE_SIZE / 2);
-    const dist = Math.sqrt(dx * dx + dy * dy);
-
-    if (dist < this.TILE_SIZE * 5) {
-      if (action === 'dig') {
-        const block = this.world[tileX][tileY];
-        if (block !== 'air') {
-          const dirX = this.player.x > tileX * this.TILE_SIZE ? 1 : -1;
-          this.spawnDrop(tileX * this.TILE_SIZE + 16, tileY * this.TILE_SIZE + 16, block, dirX);
-          this.world[tileX][tileY] = 'air';
-        }
-      } else if (action === 'build' && this.world[tileX][tileY] === 'air') {
-        const selected = this.store.selectedBlock();
-        const blockRect = {
-          x: tileX * this.TILE_SIZE,
-          y: tileY * this.TILE_SIZE,
-          w: this.TILE_SIZE,
-          h: this.TILE_SIZE,
-        };
-        if (
-          !this.checkRectCollision(
-            this.player.x,
-            this.player.y,
-            this.player.width,
-            this.player.height,
-            blockRect.x,
-            blockRect.y,
-            blockRect.w,
-            blockRect.h
-          )
-        ) {
-          if (this.store.useItem(selected)) {
-            this.world[tileX][tileY] = selected;
-          }
-        }
-      }
-    }
   }
 
   private spawnDrop(x: number, y: number, type: BlockType, dirX: number): void {
@@ -397,6 +449,8 @@ export class GameScene implements OnInit, OnDestroy {
         return '#166534';
       case BlockType.PLANKS:
         return '#fdba74';
+      case BlockType.CRAFTING_TABLE:
+        return '#8d6e63';
       default:
         return 'transparent';
     }
@@ -443,6 +497,8 @@ export class GameScene implements OnInit, OnDestroy {
               this.TILE_SIZE,
               this.TILE_SIZE
             );
+
+            // Texture effect
             this.ctx.fillStyle = 'rgba(255,255,255,0.1)';
             this.ctx.fillRect(x * this.TILE_SIZE, y * this.TILE_SIZE, this.TILE_SIZE, 4);
             this.ctx.fillStyle = 'rgba(0,0,0,0.1)';
@@ -452,6 +508,17 @@ export class GameScene implements OnInit, OnDestroy {
               this.TILE_SIZE,
               4
             );
+
+            // עיצוב מיוחד לשולחן העבודה
+            if (block === BlockType.CRAFTING_TABLE) {
+              this.ctx.fillStyle = '#5d4037';
+              this.ctx.fillRect(
+                x * this.TILE_SIZE + 4,
+                y * this.TILE_SIZE + 4,
+                this.TILE_SIZE - 8,
+                this.TILE_SIZE - 8
+              );
+            }
           }
         }
       }

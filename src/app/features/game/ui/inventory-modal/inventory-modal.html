@@ -1,95 +1,98 @@
-@if (store.isInventoryOpen()) {
-<div
-  class="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 select-none pointer-events-auto"
->
-  <div
-    class="bg-stone-900 border-2 border-stone-600 rounded-xl shadow-2xl w-[800px] max-w-[95%] flex flex-col overflow-hidden"
-  >
-    <div class="flex justify-between items-center p-4 bg-stone-800 border-b border-stone-600">
-      <h2 class="text-white text-2xl font-bold flex items-center gap-2">
-        <span>📦</span> Inventory & Crafting
-      </h2>
-      <button 
-        (click)="store.toggleInventory()"
-        class="text-gray-400 hover:text-white text-xl px-2 font-bold"
-      >
-        ✕
-      </button>
-    </div>
+<div class="bg-stone-900 text-white overflow-hidden flex flex-col max-h-[85vh]">
+  <!-- Header -->
+  <div class="flex justify-between items-center p-4 bg-stone-800 border-b border-stone-700 shrink-0" mat-dialog-title>
+    <h2 class="text-xl font-bold flex items-center gap-2 m-0">
+      <span>📦</span> Inventory & Crafting
+    </h2>
+    <button mat-icon-button (click)="close()" class="text-stone-400 hover:text-white">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
 
-    <div class="flex flex-col md:flex-row h-[500px]">
-      
-      <div class="flex-1 p-6 bg-stone-900/50 overflow-y-auto border-r border-stone-700">
-        <h3 class="text-stone-400 text-sm font-bold uppercase mb-4 tracking-wider">Storage</h3>
-        <div class="grid grid-cols-4 sm:grid-cols-5 gap-3">
-          @for (block of inventoryBlocks; track block) {
-            <div
-              class="aspect-square bg-black/40 rounded-lg border-2 cursor-pointer transition-all relative group flex items-center justify-center active:scale-95"
-              [class.border-yellow-400]="store.selectedBlock() === block"
-              [class.border-stone-700]="store.selectedBlock() !== block"
-              [class.hover:border-stone-500]="store.selectedBlock() !== block"
-              (click)="store.setSelectedBlock(block)"
-            >
-              <div class="w-8 h-8 shadow-lg rounded-sm" [style.background-color]="getBlockColor(block)"></div>
-
-              <span
-                class="absolute bottom-1 right-1 text-[10px] font-bold text-white bg-black/60 px-1.5 rounded border border-white/10"
-              >
-                {{ store.inventory()[block] || 0 }}
-              </span>
-              
-              <span class="absolute -top-8 bg-black text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 whitespace-nowrap">
-                {{ block | titlecase }}
-              </span>
-            </div>
-          }
-        </div>
-      </div>
-
-      <div class="w-full md:w-[300px] p-6 bg-stone-800/50 overflow-y-auto">
-        <h3 class="text-stone-400 text-sm font-bold uppercase mb-4 tracking-wider">Crafting</h3>
-        
-        <div class="flex flex-col gap-3">
-          @for (recipe of recipes; track recipe.output) {
-            <button
-              class="flex items-center justify-between p-3 rounded-lg border-2 transition-all group"
-              [class.bg-green-900/20]="canCraft(recipe)"
-              [class.border-green-700/50]="canCraft(recipe)"
-              [class.cursor-pointer]="canCraft(recipe)"
-              [class.bg-red-900/10]="!canCraft(recipe)"
-              [class.border-transparent]="!canCraft(recipe)"
-              [class.opacity-50]="!canCraft(recipe)"
-              [class.cursor-not-allowed]="!canCraft(recipe)"
-              [disabled]="!canCraft(recipe)"
-              (click)="craft(recipe)"
-            >
-              <div class="flex items-center gap-3">
-                <div class="relative">
-                   <div class="w-8 h-8 rounded-sm" [style.background-color]="getBlockColor(recipe.input)"></div>
-                   <span class="absolute -bottom-1 -right-1 bg-black text-white text-[9px] px-1 rounded">{{recipe.inputCount}}</span>
-                </div>
-                
-                <span class="text-stone-400">➔</span>
-
-                <div class="relative">
-                   <div class="w-8 h-8 rounded-sm" [style.background-color]="getBlockColor(recipe.output)"></div>
-                   <span class="absolute -bottom-1 -right-1 bg-black text-white text-[9px] px-1 rounded">{{recipe.outputCount}}</span>
-                </div>
-              </div>
-
-              <span class="text-xs font-bold" [class.text-green-400]="canCraft(recipe)" [class.text-red-400]="!canCraft(recipe)">
-                {{ canCraft(recipe) ? 'CRAFT' : 'NEED MATS' }}
-              </span>
-            </button>
-          }
-        </div>
-      </div>
-
-    </div>
+  <!-- Content -->
+  <div mat-dialog-content class="!p-0 flex flex-col md:flex-row overflow-hidden h-full">
     
-    <div class="p-3 bg-stone-800 border-t border-stone-600 text-center text-stone-500 text-xs font-mono">
-      Selected: <span class="text-yellow-400">{{ store.selectedBlock() | titlecase }}</span>
+    <!-- Storage Section -->
+    <div class="flex-1 p-6 bg-stone-900/50 overflow-y-auto border-r border-stone-700 min-h-[300px]">
+      <h3 class="text-stone-400 text-sm font-bold uppercase mb-4 tracking-wider sticky top-0 bg-stone-900/95 py-2 z-10 backdrop-blur-sm">
+        Storage
+      </h3>
+      
+      <div class="grid grid-cols-4 sm:grid-cols-5 gap-4">
+        @for (block of inventoryBlocks; track block) {
+          <div
+            class="aspect-square bg-black/40 rounded-lg border-2 cursor-pointer transition-all relative group flex items-center justify-center active:scale-95"
+            [class.border-yellow-400]="store.selectedBlock() === block"
+            [class.border-stone-700]="store.selectedBlock() !== block"
+            [class.hover:border-stone-500]="store.selectedBlock() !== block"
+            (click)="store.setSelectedBlock(block)"
+          >
+            <div class="w-10 h-10 shadow-lg rounded-sm" [style.background-color]="getBlockColor(block)"></div>
+
+            <span
+              class="absolute bottom-1 right-1 text-[10px] font-bold text-white bg-black/60 px-1.5 rounded border border-white/10"
+            >
+              {{ store.inventory()[block] || 0 }}
+            </span>
+            
+            <!-- Tooltip -->
+            <span class="absolute -top-8 bg-black text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 whitespace-nowrap border border-white/10">
+              {{ block | titlecase }}
+            </span>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Crafting Section -->
+    <div class="w-full md:w-[320px] p-6 bg-stone-800/30 overflow-y-auto border-t md:border-t-0 md:border-l border-stone-700">
+      <h3 class="text-stone-400 text-sm font-bold uppercase mb-4 tracking-wider sticky top-0 bg-stone-800/95 py-2 z-10 backdrop-blur-sm">
+        Crafting
+      </h3>
+      
+      <div class="flex flex-col gap-3">
+        @for (recipe of recipes; track recipe.output) {
+          <button
+            mat-ripple
+            class="flex items-center justify-between p-3 rounded-lg border transition-all group w-full relative overflow-hidden"
+            [class.bg-green-900/20]="canCraft(recipe)"
+            [class.border-green-700/50]="canCraft(recipe)"
+            [class.hover:bg-green-900/30]="canCraft(recipe)"
+            [class.bg-red-900/10]="!canCraft(recipe)"
+            [class.border-transparent]="!canCraft(recipe)"
+            [class.opacity-60]="!canCraft(recipe)"
+            [disabled]="!canCraft(recipe)"
+            (click)="craft(recipe)"
+          >
+            <div class="flex items-center gap-3 z-10">
+              <!-- Input -->
+              <div class="relative group/item">
+                 <div class="w-8 h-8 rounded-sm shadow-sm" [style.background-color]="getBlockColor(recipe.input)"></div>
+                 <span class="absolute -bottom-1 -right-1 bg-black/80 text-white text-[9px] px-1 rounded font-mono">{{recipe.inputCount}}</span>
+              </div>
+              
+              <mat-icon class="text-stone-500 text-sm !w-4 !h-4 flex items-center justify-center">arrow_forward</mat-icon>
+
+              <!-- Output -->
+              <div class="relative group/item">
+                 <div class="w-8 h-8 rounded-sm shadow-sm" [style.background-color]="getBlockColor(recipe.output)"></div>
+                 <span class="absolute -bottom-1 -right-1 bg-black/80 text-white text-[9px] px-1 rounded font-mono">{{recipe.outputCount}}</span>
+              </div>
+            </div>
+
+            <span class="text-xs font-bold z-10 uppercase tracking-wider" 
+                  [class.text-green-400]="canCraft(recipe)" 
+                  [class.text-red-400]="!canCraft(recipe)">
+              {{ canCraft(recipe) ? 'Craft' : 'Low Mats' }}
+            </span>
+          </button>
+        }
+      </div>
     </div>
   </div>
+  
+  <!-- Footer -->
+  <div class="p-3 bg-stone-800 border-t border-stone-700 text-center text-stone-500 text-xs font-mono shrink-0" mat-dialog-actions align="center">
+    Selected: <span class="text-yellow-400 font-bold ml-1">{{ store.selectedBlock() | titlecase }}</span>
+  </div>
 </div>
-}

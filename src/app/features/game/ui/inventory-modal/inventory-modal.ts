@@ -1,5 +1,8 @@
 import { TitleCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { BlockType, CraftingRecipe } from '../../../../shared/models/game.model';
 import { GameStore } from '../../game.store';
 
@@ -7,14 +10,14 @@ import { GameStore } from '../../game.store';
   selector: 'app-inventory-modal',
   templateUrl: './inventory-modal.html',
   standalone: true,
-  imports: [TitleCasePipe], // חובה לייבא כדי שהפייפ יעבוד
+  imports: [TitleCasePipe, MatDialogModule, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InventoryModal {
   readonly store = inject(GameStore);
+  private readonly dialogRef = inject(MatDialogRef<InventoryModal>);
   readonly BlockType = BlockType;
 
-  // רשימת הבלוקים להצגה במלאי
   readonly inventoryBlocks: BlockType[] = [
     BlockType.DIRT,
     BlockType.STONE,
@@ -25,11 +28,10 @@ export class InventoryModal {
     BlockType.GRASS,
   ];
 
-  // רשימת המתכונים ליצירה
   readonly recipes: CraftingRecipe[] = [
     { input: BlockType.WOOD, inputCount: 1, output: BlockType.PLANKS, outputCount: 4 },
     { input: BlockType.PLANKS, inputCount: 4, output: BlockType.CRAFTING_TABLE, outputCount: 1 },
-    { input: BlockType.STONE, inputCount: 2, output: BlockType.DIRT, outputCount: 1 }, // סתם דוגמה להמרה הפוכה
+    { input: BlockType.STONE, inputCount: 2, output: BlockType.DIRT, outputCount: 1 },
   ];
 
   getBlockColor(type: BlockType): string {
@@ -60,5 +62,9 @@ export class InventoryModal {
   canCraft(recipe: CraftingRecipe): boolean {
     const current = this.store.inventory()[recipe.input] || 0;
     return current >= recipe.inputCount;
+  }
+
+  close(): void {
+    this.dialogRef.close();
   }
 }
